@@ -20,3 +20,15 @@ How it works:
 5. Commits and pushes only when either file changed.
 
 The payload extraction and convenience metadata refresh are handled by `scripts/update-mds-metadata.js`, so no manual header/signature cleanup is needed.
+
+## Inspect authenticator certificates
+
+Use the Python CLI to look up an authenticator by AAGUID or attestation certificate key identifier:
+
+```bash
+python3 scripts/aaguid-certificate-info.py 2a55aee627cb42c0bc6e04efe999e88a
+python3 scripts/aaguid-certificate-info.py 2a55aee6-27cb-42c0-bc6e-04efe999e88a
+python3 scripts/aaguid-certificate-info.py b6edf0243b62b22680b1ab6e1b485b302a5ca3cb
+```
+
+The script prints the authenticator name and details for every `attestationRootCertificates` entry. It uses Certificate Authority Issuers URLs from certificate AIA extensions to download missing issuers, then uses OpenSSL to verify each chain to a trusted root.
