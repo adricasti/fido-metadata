@@ -49,13 +49,13 @@
   // ── State ───────────────────────────────────────────────────────────────────
   let allEntries = [];
   let state = {
-    filters: { protocol: [], status: [], extensions: [], options: [], query: '' },
+    filters: { protocol: [], status: [], extensions: [], options: [], algorithms: [], query: '' },
     sort: { col: 'updated', dir: 'desc' },
     convenienceMetadata: {},
   };
 
   function emptyFilters() {
-    return { protocol: [], status: [], extensions: [], options: [], query: '' };
+    return { protocol: [], status: [], extensions: [], options: [], algorithms: [], query: '' };
   }
 
   // ── Data helpers ─────────────────────────────────────────────────────────────
@@ -75,6 +75,7 @@
       // "exts" is a container marker, not an actual extension capability.
       extensions: ((ms.authenticatorGetInfo || {}).extensions || []).filter(ext => ext !== 'exts'),
       options:    (ms.authenticatorGetInfo || {}).options    || {},
+      algorithms: Array.isArray(ms.authenticationAlgorithms) ? ms.authenticationAlgorithms : [],
       raw: entry,
     };
   }
@@ -190,6 +191,7 @@
           status:     p.getAll('status'),
           extensions: p.getAll('ext'),
           options:    p.getAll('opt'),
+          algorithms: p.getAll('alg'),
           query:      p.get('q') || '',
         },
       };
@@ -205,6 +207,7 @@
     (filters.status     || []).forEach(v => p.append('status', v));
     (filters.extensions || []).forEach(v => p.append('ext', v));
     (filters.options    || []).forEach(v => p.append('opt', v));
+    (filters.algorithms || []).forEach(v => p.append('alg', v));
     if (filters.query) p.set('q', filters.query);
     const qs = p.toString();
     return qs ? `#filter?${qs}` : '#';
@@ -228,6 +231,7 @@
       if (f.status.length     && !f.status.includes(e.status))       return false;
       if (f.extensions.length && !f.extensions.every(x => e.extensions.includes(x))) return false;
       if (f.options.length    && !f.options.every(o => o in e.options))               return false;
+      if (f.algorithms.length && !f.algorithms.every(a => e.algorithms.includes(a)))  return false;
       return true;
     });
   }
@@ -385,6 +389,7 @@
       ...state.filters.status.map(v     => ({ type: 'status',     value: v, label: formatStatusLabel(v) })),
       ...state.filters.extensions.map(v => ({ type: 'extensions', value: v, label: `${(EXT_MAP[v] || {}).icon || '❓'} ${(EXT_MAP[v] || {}).label || v}` })),
       ...state.filters.options.map(v    => ({ type: 'options',    value: v, label: `${(OPT_MAP[v] || {}).icon || '❓'} ${(OPT_MAP[v] || {}).label || v}` })),
+      ...state.filters.algorithms.map(v => ({ type: 'algorithms', value: v, label: v })),
       ...(state.filters.query ? [{ type: 'query', value: state.filters.query, label: `"${state.filters.query}"` }] : []),
     ];
 
@@ -404,11 +409,13 @@
     const statuses  = [...new Set(allEntries.map(e => e.status))].sort();
     const exts      = [...new Set(allEntries.flatMap(e => e.extensions))].sort();
     const opts      = [...new Set(allEntries.flatMap(e => Object.keys(e.options)))].sort();
+    const algorithms = [...new Set(allEntries.flatMap(e => e.algorithms))].sort();
 
     fillCheckboxGroup('filter-protocol',   protocols, state.filters.protocol,   'protocol',   v => v.toUpperCase());
     fillCheckboxGroup('filter-status',     statuses,  state.filters.status,     'status',     v => formatStatusLabel(v));
     fillCheckboxGroup('filter-extensions', exts,      state.filters.extensions, 'extensions', v => `${(EXT_MAP[v] || {}).icon || '❓'} ${(EXT_MAP[v] || {}).label || v}`);
     fillCheckboxGroup('filter-options',    opts,      state.filters.options,    'options',    v => `${(OPT_MAP[v] || {}).icon || '❓'} ${(OPT_MAP[v] || {}).label || v}`);
+    fillCheckboxGroup('filter-algorithms', algorithms, state.filters.algorithms, 'algorithms', v => v);
   }
 
   function fillCheckboxGroup(id, values, selected, type, labelFn) {
@@ -461,6 +468,9 @@
       .map(uv => `<span class="detail-badge">${esc(uv.userVerificationMethod || '')}</span>`)
       .join('');
 
+    const algorithmsHtml = entry.algorithms
+      .map(algorithm => `<span class="detail-badge">${esc(algorithm)}</span>`)
+      .join('');
     const kpHtml = (ms.keyProtection || []).map(k => `<span class="detail-badge">${esc(k)}</span>`).join('');
     const ahHtml = (ms.attachmentHint || []).map(k => `<span class="detail-badge">${esc(k)}</span>`).join('');
 
@@ -505,6 +515,13 @@
             ${optKeys.length || Object.keys(OPT_MAP).length > 0
               ? createFixedGrid(optKeys, OPT_MAP, false, entry.options)
               : '<span class="no-badges">None</span>'}
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <h3>Authentication Algorithms</h3>
+          <div class="detail-badges">
+            ${algorithmsHtml || '<span class="no-badges">None</span>'}
           </div>
         </div>
 
@@ -584,7 +601,7 @@
     // Clear all filters
     document.getElementById('clear-filters').addEventListener('click', () => {
       document.getElementById('search-input').value = '';
-      navigate({ protocol: [], status: [], extensions: [], options: [], query: '' }, null);
+      navigate({ protocol: [], status: [], extensions: [], options: [], algorithms: [], query: '' }, null);
     });
 
     // Search (debounced)
